@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}VLT{% endblock %} – Voice Language Translator</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<nav>
+  <a class="logo" href="/">VLT</a>
+  <div>
+    {% for href, key, label in [("/", "translate", "Translate"), ("/voices", "voices", "Voices"), ("/settings", "settings", "Settings"), ("/about", "home", "About")] %}
+    <a href="{{ href }}" class="{{ 'on' if page == key else '' }}">{{ label }}</a>
+    {% endfor %}
+  </div>
+</nav>
+<main>{% block content %}{% endblock %}</main>
+<footer>© VLT · THOTA HEMANTH NAGA SAI KUMAR · Free for everyone</footer>
+<script src="{{ url_for('static', filename='app.js') }}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

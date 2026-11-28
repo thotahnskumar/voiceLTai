@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Settings{% endblock %}
+{% block content %}
+<h1 class="t">Settings &amp; Preferences</h1>
+<p class="sub">Saved on this device only.</p>
+<div class="card">
+  <div class="setrow"><div>Person A language<small>Original language</small></div><select id="sA"></select></div>
+  <div class="setrow"><div>Person B language<small>Translate to</small></div><select id="sB"></select></div>
+  <div class="setrow"><div>Keep listening after each translation<small>Continuous two-person conversation</small></div>
+    <label class="sw"><input type="checkbox" id="auto"><span></span></label></div>
+  <div class="setrow"><div>Save conversation history<small>Last 20 translations stay on this device</small></div>
+    <label class="sw"><input type="checkbox" id="hist"><span></span></label></div>
+  <div class="setrow"><div>Clear saved history<small id="hmsg"></small></div><button class="btn ghost" id="clear">Clear</button></div>
+  <div class="setrow"><div>Microphone permission<small id="mmsg">Check that VLT can hear you</small></div><button class="btn ghost" id="mictest">Test microphone</button></div>
+  <div class="setrow"><div>Voice<small>Choose a voice style in the Voice Library</small></div><a class="btn ghost" href="/voices">Open</a></div>
+</div>
+<h2>Favorite languages</h2>
+<div class="chips" id="favs"></div>
+{% endblock %}
+{% block scripts %}
+<script>
+for(const id of ["sA", "sB"]) LANGS.forEach(l => $(id).add(new Option(l.nat + " (" + l.en + ")", l.code)));
+$("sA").value = store.get("langA", "en"); $("sB").value = store.get("langB", "te");
+$("sA").onchange = () => store.set("langA", $("sA").value);
+$("sB").onchange = () => store.set("langB", $("sB").value);
+$("auto").checked = store.get("auto", true); $("auto").onchange = () => store.set("auto", $("auto").checked);
+$("hist").checked = store.get("saveHistory", true); $("hist").onchange = () => store.set("saveHistory", $("hist").checked);
+$("clear").onclick = () => { store.set("history", []); $("hmsg").textContent = "History cleared"; };
+$("mictest").onclick = async () => {
+  if(!window.isSecureContext) return $("mmsg").textContent = "Needs https:// or http://localhost";
+  try{ const s = await navigator.mediaDevices.getUserMedia({audio: true}); s.getTracks().forEach(t => t.stop()); $("mmsg").textContent = "Microphone works ✓"; }
+  catch(e){ $("mmsg").textContent = "Blocked or missing. Allow the microphone in your browser's site settings."; }
+};
+function renderFavs(){
+  const box = $("favs"), favs = store.get("favs", []); box.innerHTML = "";
+  if(!favs.length) box.innerHTML = "<span class='sub'>Star languages on the Translate page to add them here.</span>";
+  favs.forEach(c => { const b = document.createElement("button"); b.className = "chip on"; b.textContent = byCode(c).nat + " ✕";
+    b.onclick = () => { store.set("favs", favs.filter(x => x !== c)); renderFavs(); }; box.appendChild(b); });
+}
+renderFavs();
+</script>
+{% endblock %}

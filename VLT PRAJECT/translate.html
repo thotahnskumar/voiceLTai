@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+{% block title %}Translate{% endblock %}
+{% block content %}
+<h1 class="t">Voice Translator</h1>
+<p class="sub">Tap a box, pick its language, then tap the circle and talk. Both people take turns.</p>
+<div class="main">
+  <div class="stage">
+    <div class="panels">
+      <div class="panel" id="pA"><h3>Original Language (Person A)</h3><div class="pc"><b></b><div class="wave"></div></div></div>
+      <span class="sub">⇄</span>
+      <div class="panel active" id="pB"><h3>Translate to (Person B)</h3><div class="pc"><b></b><div class="wave"></div></div></div>
+    </div>
+    <button id="mic" aria-label="Tap to speak">🎙</button>
+    <div id="status">Tap the circle and speak</div>
+    <button id="retry" class="btn">Retry</button>
+  </div>
+  <div class="list">
+    <input type="text" id="search" placeholder="Search language…">
+    <div class="items" id="items"></div>
+  </div>
+</div>
+<div id="log"></div>
+{% endblock %}
+{% block scripts %}
+<script>
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+const sel = {A: store.get("langA", "en"), B: store.get("langB", "te")};
+let active = "B", speaker = "A", listening = false, rec = null, loop = false, favs = store.get("favs", []);
+const set = t => $("status").textContent = t;
+const other = w => w === "A" ? "B" : "A";
+const live = (w, on) => $("p" + w).classList.toggle("live", on);
+const ERR = {
+  "not-allowed": "Microphone is blocked. Allow the microphone in your browser's site settings, then tap Retry.",
+  "service-not-allowed": "Microphone is blocked. Allow the microphone in your browser's site settings, then tap Retry.",
+  "no-speech": "I didn't hear anything. Speak closer to the mic and tap Retry.",
+  "audio-capture": "No microphone found. Connect one and tap Retry.",
+  "network": "Speech recognition needs internet. Check your connection and tap Retry.",
+  "language-not-supported": "This browser can't listen in that language. Try Chrome or another language."
+};
+
+function renderPanels(){
+  for(const w of ["A", "B"]){
+    $("p" + w).querySelector("b").textContent = byCode(sel[w]).nat;
+    $("p" + w).classList.toggle("active", w === active);
+  }
+  store.set("langA", sel.A); store.set("langB", sel.B);
+}
+function renderList(){
+  const q = $("search").value.trim().toLowerCase(), box = $("items"); box.innerHTML = "";
+  const list = LANGS.filter(l => !q || l.en.toLowerCase().includes(q) || l.nat.toLowerCase().includes(q))
+    .sort((a, b) => favs.includes(b.code) - favs.includes(a.code));
+  list.forEach(l => {
+    const row = document.createElement("div"); row.className = "row";
+    const pick = document.createElement("button"); pick.className = "pick" + (l.code === sel[active] ? " sel" : "");
+    pick.textContent = l.nat;
+    pick.onclick = () => { sel[active] = l.code; if(active === "A") active = "B"; renderPanels(); renderList(); };
+    const fav = document.createElement("button"); fav.className = "fav"; fav.textContent = favs.includes(l.code) ? "★" : "☆";
+    fav.onclick = () => { favs = favs.includes(l.code) ? favs.filter(c => c !== l.code) : [...favs, l.code]; store.set("favs", favs); renderList(); };
+    row.append(pick, fav); box.appendChild(row);
+  });
+}
+for(const w of ["A", "B"]){
+  const wave = $("p" + w).querySelector(".wave");
+  for(let i = 0; i < 26; i++){ const e = document.createElement("i"); e.style.animationDelay = Math.random() * .7 + "s"; wave.appendChild(e); }
+  $("p" + w).onclick = () => { active = w; renderPanels(); renderList(); };
+}
+$("search").oninput = renderList;
+renderPanels(); renderList();
+
+function addMsg(from, orig, trans, save){
+  const d = document.createElement("div"); d.className = "msg";
+  d.innerHTML = "<small></small><div></div><b></b>";
+  d.children[0].textContent = "Person " + from; d.children[1].textContent = orig; d.children[2].textContent = trans;
+  $("log").prepend(d);
+  if(save && store.get("saveHistory", true)){ const h = store.get("history", []); h.push([from, orig, trans]); store.set("history", h.slice(-20)); }
+}
+if(store.get("saveHistory", true)) store.get("history", []).forEach(h => addMsg(h[0], h[1], h[2], false));
+
+function fail(msg){ set(msg); $("retry").style.display = "inline-block"; $("mic").classList.remove("on"); live("A", false); live("B", false); }
+
+function listen(){
+  if(!SR) return fail("This browser can't hear speech. Please open VLT in Google Chrome, Microsoft Edge or Safari.");
+  if(!window.isSecureContext) return fail("The microphone only works on https:// or http://localhost. Open the site that way.");
+  $("retry").style.display = "none";
+  rec = new SR(); rec.lang = speechCode(sel[speaker]); rec.interimResults = false; rec.maxAlternatives = 1;
+  let got = false;
+  rec.onstart = () => { listening = true; $("mic").classList.add("on"); live(speaker, true); set("Listening… Person " + speaker + " speak now"); };
+  rec.onend = () => { listening = false; $("mic").classList.remove("on"); live("A", false); live("B", false); if(!got && $("status").textContent.startsWith("Listening")) fail(ERR["no-speech"]); };
+  rec.onerror = e => { got = true; fail(ERR[e.error] || "Voice problem (" + e.error + "). Tap Retry."); };
+  rec.onresult = async e => {
+    got = true;
+    const text = e.results[0][0].transcript, from = speaker, to = other(from);
+    set("Translating…");
+    try{
+      const r = await (await fetch("/api/translate", {method: "POST", headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({text, source: sel[from], target: sel[to]})})).json();
+      if(!r.ok) return fail(r.error);
+      addMsg(from, text, r.text, true);
+      set("Speaking translation…"); live(to, true);
+      const ok = await speak(r.text, sel[to]);
+      live(to, false);
+      speaker = to;
+      if(!ok) set("No " + byCode(sel[to]).nat + " voice is installed on this device, so the translation is shown as text. Install that voice in your device's Text-to-speech settings.");
+      if(loop) setTimeout(listen, ok ? 200 : 2500); else if(ok) set("Tap the circle · Person " + speaker + "'s turn");
+    }catch(err){ fail("Network problem. Check your connection and tap Retry."); }
+  };
+  try{ rec.start(); }catch(e){ fail("Could not start the microphone. Tap Retry."); }
+}
+$("mic").onclick = () => {
+  unlockSpeech();
+  if(listening){ loop = false; rec.stop(); set("Stopped. Tap the circle to continue."); }
+  else { loop = store.get("auto", true); listen(); }
+};
+$("retry").onclick = () => { unlockSpeech(); listen(); };
+</script>
+{% endblock %}

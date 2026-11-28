@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Home{% endblock %}
+{% block content %}
+<section class="hero">
+  <div class="orb">🎙</div>
+  <h1>Change the World with <span>Voice AI</span></h1>
+  <p class="sub">Speak in your language. Hear it in any other. Free voice-to-voice translation for everyone.</p>
+  <a class="btn" href="/">Try for free</a>
+  <a class="btn ghost" href="#features">Learn more</a>
+</section>
+
+<h2 id="features">Features</h2>
+<div class="grid">
+  {% for t, d in [
+   ("Direct voice-to-voice", "Speak and hear the translation. No typing."),
+   ("Real-time translation", "Translate while the conversation is happening."),
+   ("5 voice styles", "Male, female and neutral voices to choose from."),
+   ("110+ languages", "Any language to any other language."),
+   ("Two-person mode", "Person A and Person B each speak their own language; both hear translations."),
+   ("Custom voice selection", "Pick your preferred voice in the Voice Library."),
+   ("Bluetooth and headphones", "Translations play through any connected audio device."),
+   ("Works everywhere", "Desktop, Android, iPhone, tablets and modern browsers."),
+   ("Privacy controls", "Choose whether history is saved, and clear it any time."),
+   ("Language favorites", "Star the languages you use most so they appear first."),
+   ("Smart recovery", "Clear messages and a Retry button for network or speech problems."),
+   ("Accents and noise", "Uses your browser's speech engine, which handles many accents and background noise.")] %}
+  <div class="card"><b>{{ t }}</b><p class="sub" style="margin:6px 0 0">{{ d }}</p></div>
+  {% endfor %}
+</div>
+
+<h2>How it works</h2>
+<div class="flow">
+  {% for t, d in [("User speaks", "Microphone captures audio"), ("Speech recognition", "Recognizes the spoken language"),
+                  ("AI translation engine", "Converts meaning into the destination language"), ("Voice generation", "Creates the selected voice"),
+                  ("Translated voice output", "You hear the translated speech")] %}
+  <div class="card"><b>{{ t }}</b><br><small class="sub">{{ d }}</small></div>
+  {% if not loop.last %}<span class="ar">↓</span>{% endif %}
+  {% endfor %}
+</div>
+
+<h2>Screens</h2>
+<div class="grid">
+  <a class="card" href="/"><b>Voice Translator</b><p class="sub">Main voice-to-voice translation screen.</p></a>
+  <a class="card" href="/voices"><b>Voice Library</b><p class="sub">Explore, preview and select voices.</p></a>
+  <a class="card" href="/settings"><b>Settings</b><p class="sub">Languages, privacy and preferences.</p></a>
+</div>
+{% endblock %}

@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}Voices{% endblock %}
+{% block content %}
+<h1 class="t">Voice Library</h1>
+<p class="sub">Explore, preview and select the voice you hear translations in.</p>
+<div class="chips" id="chips"></div>
+<div class="grid" id="profiles"></div>
+
+<h2>Voices installed on this device</h2>
+<input type="text" id="vsearch" placeholder="Search voices or language (e.g. Hindi, en-US)…">
+<div class="grid" id="devvoices" style="margin-top:12px"></div>
+{% endblock %}
+{% block scripts %}
+<script>
+let filter = "all";
+const SAMPLE = "Hello, this is VLT. I can translate your voice.";
+function renderChips(){
+  const box = $("chips"); box.innerHTML = "";
+  ["all", "male", "female", "neutral"].forEach(f => {
+    const b = document.createElement("button"); b.className = "chip" + (f === filter ? " on" : "");
+    b.textContent = f[0].toUpperCase() + f.slice(1); b.onclick = () => { filter = f; renderChips(); renderProfiles(); };
+    box.appendChild(b);
+  });
+}
+function renderProfiles(){
+  const box = $("profiles"); box.innerHTML = "";
+  const cur = store.get("profile", "f1");
+  PROFILES.filter(p => filter === "all" || p.g === filter).forEach(p => {
+    const c = document.createElement("div"); c.className = "card vc" + (p.id === cur ? " sel" : "");
+    c.innerHTML = "<h4></h4><small></small><div class='acts'><button class='btn ghost'>Preview</button><button class='btn'></button></div>";
+    c.querySelector("h4").textContent = p.name;
+    c.querySelector("small").textContent = "VLT voice style · " + p.g;
+    const [pv, sl] = c.querySelectorAll("button");
+    sl.textContent = p.id === cur ? "Selected" : "Select";
+    pv.onclick = () => { store.set("profile", p.id); unlockSpeech(); speak(SAMPLE, "en"); };
+    sl.onclick = () => { store.set("profile", p.id); renderProfiles(); };
+    box.appendChild(c);
+  });
+}
+async function renderDevice(){
+  const all = await getVoices(), q = $("vsearch").value.trim().toLowerCase(), box = $("devvoices"); box.innerHTML = "";
+  if(!all.length){ box.innerHTML = "<p class='sub'>No voices found. Use Chrome, Edge or Safari.</p>"; return; }
+  const cur = store.get("voiceURI", "");
+  all.filter(v => !q || (v.name + " " + v.lang).toLowerCase().includes(q)).slice(0, 80).forEach(v => {
+    const c = document.createElement("div"); c.className = "card vc" + (v.voiceURI === cur ? " sel" : "");
+    c.innerHTML = "<h4></h4><small></small><div class='acts'><button class='btn ghost'>Preview</button><button class='btn'></button></div>";
+    c.querySelector("h4").textContent = v.name; c.querySelector("small").textContent = v.lang;
+    const [pv, sl] = c.querySelectorAll("button");
+    sl.textContent = v.voiceURI === cur ? "Selected" : "Select";
+    pv.onclick = () => { unlockSpeech(); speak(SAMPLE, v.lang, v); };
+    sl.onclick = () => { store.set("voiceURI", v.voiceURI === cur ? "" : v.voiceURI); renderDevice(); };
+    box.appendChild(c);
+  });
+}
+$("vsearch").oninput = renderDevice;
+renderChips(); renderProfiles(); renderDevice();
+</script>
+{% endblock %}
